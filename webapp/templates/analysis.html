@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Analisa{% endblock %}
+{% block content %}
+
+<div class="page-title">Analisa Hasil Prediksi</div>
+<div class="page-subtitle">Prediksi vs aktual (tbs_ton) pada test set — bisa difilter per divisi, blok, dan model.</div>
+
+<div class="card section-card mb-3">
+  <div class="row g-3">
+    <div class="col-md-3">
+      <label class="form-label fw-semibold">Model</label>
+      <select id="filterModel" class="form-select">
+        <option value="">Semua Model</option>
+        {% for m in models %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label fw-semibold">Divisi</label>
+      <select id="filterDivisi" class="form-select">
+        <option value="">Semua Divisi</option>
+        {% for d in divisi_list %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label fw-semibold">Blok</label>
+      <select id="filterBlok" class="form-select">
+        <option value="">Semua Blok</option>
+        {% for b in blok_list %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+      <button id="resetFilters" class="btn btn-outline-secondary w-100">Reset Filter</button>
+    </div>
+  </div>
+</div>
+
+<div class="card section-card">
+  {% if not has_data %}
+  <div class="alert alert-warning mb-0">
+    Belum ada data prediksi. Jalankan <code>python src/export_predictions.py</code> setelah training selesai.
+  </div>
+  {% else %}
+  <div class="table-responsive">
+    <table id="analysisTable" class="table table-striped w-100">
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>Blok</th>
+          <th>Divisi</th>
+          <th>Tahun Tanam</th>
+          <th>Bulan</th>
+          <th>Aktual (ton)</th>
+          <th>Prediksi (ton)</th>
+          <th>Selisih Absolut</th>
+          <th>Error (%)</th>
+        </tr>
+      </thead>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+$(function() {
+  const table = $('#analysisTable').DataTable({
+    serverSide: true,
+    processing: true,
+    ajax: {
+      url: '/api/analysis',
+      type: 'POST',
+      data: function(d) {
+        d.model = $('#filterModel').val();
+        d.divisi = $('#filterDivisi').val();
+        d.blok = $('#filterBlok').val();
+      }
+    },
+    columns: [
+      { data: 'model' },
+      { data: 'blok' },
+      { data: 'divisi' },
+      { data: 'tahun_tanam' },
+      { data: 'bulan' },
+      { data: 'actual_tbs_ton' },
+      { data: 'predicted_tbs_ton' },
+      { data: 'abs_error' },
+      { data: 'error_pct' },
+    ],
+    order: [[7, 'desc']],
+    pageLength: 15,
+    lengthMenu: [10, 15, 25, 50, 100],
+    language: {
+      search: "Cari:", lengthMenu: "Tampilkan _MENU_ baris",
+      info: "Menampilkan _START_-_END_ dari _TOTAL_ baris",
+      paginate: { previous: "Sebelumnya", next: "Berikutnya" },
+      processing: "Memuat data..."
+    }
+  });
+
+  $('#filterModel, #filterDivisi, #filterBlok').on('change', () => table.ajax.reload());
+  $('#resetFilters').on('click', () => {
+    $('#filterModel, #filterDivisi, #filterBlok').val('');
+    table.ajax.reload();
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,11 @@
+{
+  "surrogate_model": "GraphSAGE",
+  "status": "Optimal",
+  "current_total_labor": 1300,
+  "labor_budget_used": 1170,
+  "optimized_total_labor": 1170,
+  "baseline_predicted_total_tbs_ton": 2952.75,
+  "optimized_predicted_total_tbs_ton": 2989.92,
+  "yield_change_pct": 1.26,
+  "labor_change_pct": -10.0
+}

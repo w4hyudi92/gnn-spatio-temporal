@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Simulasi Training{% endblock %}
+{% block content %}
+
+<div class="page-title">Simulasi Training</div>
+<div class="page-subtitle">Latih model secara live pada subset data dan lihat progres epoch secara real-time.</div>
+
+<div class="card section-card mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label fw-semibold">Model</label>
+      <select id="modelSelect" class="form-select">
+        <optgroup label="Graph Neural Network">
+          <option value="GraphSAGE">GraphSAGE</option>
+          <option value="GCN">GCN</option>
+        </optgroup>
+        <optgroup label="Baseline">
+          <option value="RandomForest">Random Forest</option>
+          <option value="XGBoost">XGBoost</option>
+          <option value="SVR">SVR</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label fw-semibold">Fraksi Data (sample_frac)</label>
+      <input type="range" class="form-range" id="sampleFrac" min="0.02" max="0.5" step="0.02" value="0.08">
+      <div class="text-muted small">Nilai: <span id="sampleFracVal">0.08</span> (semakin besar = makin akurat, makin lama)</div>
+    </div>
+    <div class="col-md-3" id="epochWrap">
+      <label class="form-label fw-semibold">Epoch (khusus GNN)</label>
+      <input type="number" class="form-control" id="epochs" min="5" max="150" value="25">
+    </div>
+    <div class="col-md-3">
+      <button id="startBtn" class="btn btn-accent w-100">▶ Mulai Simulasi Training</button>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2">Log Training</h6>
+      <div id="trainLog"><div class="log-line text-muted">Menunggu training dimulai...</div></div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2">Kurva Loss (Live)</h6>
+      <canvas id="lossChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1" id="finalMetricsRow" style="display:none;">
+  <div class="col-md-3"><div class="stat-card"><div class="stat-label">RMSE</div><div class="stat-value" id="mRMSE">-</div></div></div>
+  <div class="col-md-3"><div class="stat-card"><div class="stat-label">MAE</div><div class="stat-value" id="mMAE">-</div></div></div>
+  <div class="col-md-3"><div class="stat-card"><div class="stat-label">R²</div><div class="stat-value" id="mR2">-</div></div></div>
+  <div class="col-md-3"><div class="stat-card"><div class="stat-label">MAPE</div><div class="stat-value" id="mMAPE">-</div></div></div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const sampleFracInput = document.getElementById('sampleFrac');
+const sampleFracVal = document.getElementById('sampleFracVal');
+sampleFracInput.addEventListener('input', () => sampleFracVal.textContent = sampleFracInput.value);
+
+const modelSelect = document.getElementById('modelSelect');
+const epochWrap = document.getElementById('epochWrap');
+function toggleEpoch() {
+  const isGNN = ['GraphSAGE', 'GCN'].includes(modelSelect.value);
+  epochWrap.style.display = isGNN ? '' : 'none';
+}
+modelSelect.addEventListener('change', toggleEpoch);
+toggleEpoch();
+
+let chart = null;
+function initChart() {
+  const ctx = document.getElementById('lossChart').getContext('2d');
+  if (chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'Train Loss', data: [], borderColor: '#C8860D', backgroundColor: 'transparent', tension: 0.2 },
+        { label: 'Val Loss', data: [], borderColor: '#D32F2F', borderDash: [5,4], backgroundColor: 'transparent', tension: 0.2 },
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: { x: { title: { display: true, text: 'Epoch' } }, y: { title: { display: true, text: 'MSE Loss' } } },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+}
+initChart();
+
+const logBox = document.getElementById('trainLog');
+function appendLog(msg, cls) {
+  const div = document.createElement('div');
+  div.className = 'log-line ' + (cls || '');
+  div.textContent = msg;
+  logBox.appendChild(div);
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  const model = modelSelect.value;
+  const sampleFrac = sampleFracInput.value;
+  const epochs = document.getElementById('epochs').value;
+
+  logBox.innerHTML = '';
+  document.getElementById('finalMetricsRow').style.display = 'none';
+  initChart();
+  appendLog(`Memulai simulasi training model ${model} ...`);
+
+  const url = `/api/train/stream?model=${encodeURIComponent(model)}&sample_frac=${sampleFrac}&epochs=${epochs}`;
+  const es = new EventSource(url);
+
+  es.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'log') {
+      appendLog(data.message);
+    } else if (data.type === 'epoch') {
+      if (data.train_loss !== null) {
+        appendLog(`Epoch ${data.epoch} | train_loss=${data.train_loss} | val_loss=${data.val_loss} | val_RMSE=${data.val_rmse} | val_R2=${data.val_r2}`, data.is_best ? 'log-epoch' : '');
+        chart.data.labels.push(data.epoch);
+        chart.data.datasets[0].data.push(data.train_loss);
+        chart.data.datasets[1].data.push(data.val_loss);
+        chart.update();
+      } else {
+        appendLog(`Hasil evaluasi | val_RMSE=${data.val_rmse} | val_R2=${data.val_r2}`, 'log-epoch');
+      }
+    } else if (data.type === 'final_metrics') {
+      const m = data.metrics;
+      document.getElementById('mRMSE').textContent = m.RMSE.toFixed(3);
+      document.getElementById('mMAE').textContent = m.MAE.toFixed(3);
+      document.getElementById('mR2').textContent = m.R2.toFixed(3);
+      document.getElementById('mMAPE').textContent = m['MAPE(%)'].toFixed(2) + '%';
+      document.getElementById('finalMetricsRow').style.display = '';
+    } else if (data.type === 'error') {
+      appendLog('ERROR: ' + data.message, 'log-error');
+      es.close();
+    } else if (data.type === 'done') {
+      appendLog('✅ Simulasi selesai.', 'log-epoch');
+      es.close();
+    }
+  };
+
+  es.onerror = () => {
+    appendLog('Koneksi streaming terputus.', 'log-error');
+    es.close();
+  };
+});
+</script>
+{% endblock %}

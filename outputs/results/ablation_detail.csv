@@ -1,0 +1,21 @@
+variant,edge_mode,fold,test_period,RMSE,MAE,MAPE(%),R2,time_sec
+Full Model,full,1,2019,5.453,4.372,15.02,0.668,12.49
+Full Model,full,2,2020,6.339,5.019,14.42,0.434,2.61
+Full Model,full,3,2021,6.113,4.821,13.46,0.472,5.42
+Full Model,full,4,2022,5.432,4.417,13.65,0.637,3.78
+Full Model,full,5,2023-2024,5.339,4.229,12.56,0.629,5.45
+w/o Spatial,temporal_only,1,2019,3.289,2.475,8.23,0.879,10.76
+w/o Spatial,temporal_only,2,2020,3.291,2.497,7.17,0.847,14.12
+w/o Spatial,temporal_only,3,2021,2.81,2.16,6.09,0.888,15.78
+w/o Spatial,temporal_only,4,2022,2.932,2.159,6.39,0.894,11.75
+w/o Spatial,temporal_only,5,2023-2024,2.769,2.078,6.18,0.9,13.37
+w/o Temporal,spatial_only,1,2019,6.289,5.122,17.76,0.559,6.73
+w/o Temporal,spatial_only,2,2020,6.327,5.01,14.45,0.436,4.3
+w/o Temporal,spatial_only,3,2021,7.105,5.578,15.66,0.286,2.8
+w/o Temporal,spatial_only,4,2022,6.261,4.989,14.96,0.518,2.1
+w/o Temporal,spatial_only,5,2023-2024,5.959,4.75,14.0,0.538,4.38
+w/o Both,none,1,2019,6.388,5.195,17.43,0.545,5.24
+w/o Both,none,2,2020,6.439,5.195,15.12,0.416,1.71
+w/o Both,none,3,2021,6.773,5.406,15.41,0.351,2.54
+w/o Both,none,4,2022,6.116,4.939,15.08,0.54,1.35
+w/o Both,none,5,2023-2024,6.114,4.916,14.93,0.514,3.85

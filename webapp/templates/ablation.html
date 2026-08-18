@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Ablation Study{% endblock %}
+{% block content %}
+
+<div class="page-title">Ablation Study — Kontribusi Komponen Graph</div>
+<div class="page-subtitle">Mengukur kontribusi edge spasial & temporal pada performa GraphSAGE, dievaluasi dengan skema 5-fold walk-forward yang sama dengan menu Cross-Validation.</div>
+
+{% if not has_data %}
+<div class="alert alert-warning">
+  Belum ada hasil ablation study. Jalankan:<br>
+  <code>python src/ablation_study.py</code>
+</div>
+{% else %}
+
+<div class="card section-card mb-3">
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle mb-0">
+      <thead>
+        <tr><th>Variant</th><th>RMSE (ton)</th><th>MAPE (%)</th><th>R²</th></tr>
+      </thead>
+      <tbody>
+        {% for row in summary %}
+        <tr class="{% if row.variant == 'Full Model' %}table-success{% endif %}">
+          <td class="fw-semibold">{{ row.variant }}</td>
+          <td>{{ row.RMSE_mean }} ± {{ row.RMSE_std }}</td>
+          <td>{{ row.MAPE_mean }} ± {{ row.MAPE_std }}</td>
+          <td>{{ row.R2_mean }} ± {{ row.R2_std }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2">RMSE per Varian</h6>
+      <canvas id="ablRmseChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2">R² per Varian</h6>
+      <canvas id="ablR2Chart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="card section-card mb-3">
+  <h6 class="fw-semibold mb-2">Detail Per-Fold</h6>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead>
+        <tr><th>Variant</th><th>Fold</th><th>Test Period</th><th>RMSE</th><th>MAPE (%)</th><th>R²</th></tr>
+      </thead>
+      <tbody>
+        {% for row in detail %}
+        <tr>
+          <td>{{ row.variant }}</td><td>{{ row.fold }}</td><td>{{ row.test_period }}</td>
+          <td>{{ row.RMSE }}</td><td>{{ row['MAPE(%)'] }}</td><td>{{ row.R2 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="alert alert-info mb-0">
+  💡 <strong>Full Model</strong> (edge spasial + temporal) menjadi acuan (baseline hijau di tabel).
+  Selisih performa varian lain terhadap Full Model menunjukkan seberapa besar
+  kontribusi tiap komponen graph — semakin besar penurunan performa saat
+  komponen dihilangkan, semakin penting komponen tersebut.
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const summary = {{ summary | tojson }};
+if (summary.length) {
+  const labels = summary.map(s => s.variant);
+  new Chart(document.getElementById('ablRmseChart'), {
+    type: 'bar',
+    data: { labels: labels, datasets: [{ label: 'RMSE', data: summary.map(s => s.RMSE_mean),
+             backgroundColor: ['#2E7D32','#66BB6A','#FF7043','#AB47BC'] }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+  new Chart(document.getElementById('ablR2Chart'), {
+    type: 'bar',
+    data: { labels: labels, datasets: [{ label: 'R²', data: summary.map(s => s.R2_mean),
+             backgroundColor: ['#2E7D32','#66BB6A','#FF7043','#AB47BC'] }] },
+    options: { plugins: { legend: { display: false } } }
+  });
+}
+</script>
+{% endblock %}

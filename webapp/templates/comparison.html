@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Perbandingan Model{% endblock %}
+{% block content %}
+
+<div class="page-title">Perbandingan Model</div>
+<div class="page-subtitle">RMSE, MAE, R², dan MAPE dari GCN, GraphSAGE, Random Forest, SVR, dan XGBoost pada test set (time-based split).</div>
+
+{% if comparison %}
+<div class="card section-card mb-4">
+  <canvas id="compChart" height="90"></canvas>
+</div>
+
+<div class="card section-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Model</th><th>RMSE</th><th>MAE</th><th>R²</th><th>MAPE (%)</th><th>Waktu Latih (s)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in comparison %}
+        <tr>
+          <td><span class="badge-model">{{ row.Model }}</span></td>
+          <td>{{ "%.3f"|format(row.RMSE) }}</td>
+          <td>{{ "%.3f"|format(row.MAE) }}</td>
+          <td>{{ "%.3f"|format(row.R2) }}</td>
+          <td>{{ "%.2f"|format(row['MAPE(%)']) }}</td>
+          <td>{{ row.train_time_sec if row.train_time_sec else '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-warning">Belum ada hasil perbandingan. Jalankan <code>python main.py</code> terlebih dahulu.</div>
+{% endif %}
+
+{% if scatter_available %}
+<div class="card section-card mt-4">
+  <h6 class="fw-semibold mb-2">Scatter Plot: Aktual vs Prediksi per Model</h6>
+  <p class="text-muted small">Titik yang semakin dekat ke garis diagonal (y = x) menunjukkan prediksi yang semakin akurat. Dihitung dari seluruh test set.</p>
+  <img src="{{ url_for('serve_figure', filename='scatter_actual_vs_predicted.png') }}" class="img-fluid rounded border" alt="Scatter plot aktual vs prediksi">
+</div>
+
+<div class="card section-card mt-4">
+  <h6 class="fw-semibold mb-2">Analisis Residual per Model</h6>
+  <p class="text-muted small">Residual (Prediksi − Aktual) terhadap nilai aktual. Titik tersebar merata di sekitar garis nol menunjukkan tidak ada bias sistematis; pola melengkung/miring menunjukkan model cenderung under/over-predict pada rentang tertentu.</p>
+  <img src="{{ url_for('serve_figure', filename='residuals_per_model.png') }}" class="img-fluid rounded border" alt="Analisis residual per model">
+</div>
+{% else %}
+<div class="alert alert-warning mt-4">
+  Scatter plot belum tersedia. Jalankan <code>python src/scatter_analysis.py</code> setelah <code>export_predictions.py</code>.
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const labels = {{ labels | tojson }};
+const rmse = {{ rmse | tojson }};
+const mae = {{ mae | tojson }};
+const r2 = {{ r2 | tojson }};
+const mape = {{ mape | tojson }};
+
+const ctx = document.getElementById('compChart');
+if (ctx) {
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        { label: 'RMSE', data: rmse, backgroundColor: '#2E7D32' },
+        { label: 'MAE', data: mae, backgroundColor: '#66BB6A' },
+        { label: 'R² (x10)', data: r2.map(v => v*10), backgroundColor: '#42A5F5' },
+        { label: 'MAPE (%)', data: mape, backgroundColor: '#FF7043' },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Optimization Result{% endblock %}
+{% block content %}
+
+<div class="page-title">Optimization Result — Alokasi Tenaga Kerja</div>
+<div class="page-subtitle">Perbandingan jumlah tenaga kerja EKSISTING (belum dioptimasi) vs HASIL OPTIMASI GraphSAGE per blok, berdasarkan model {{ summary.surrogate_model or 'GraphSAGE' }} terlatih pada dataset terbaru.</div>
+
+{% if not has_data %}
+<div class="alert alert-warning">
+  Belum ada hasil optimasi. Jalankan:<br>
+  <code>python src/optimization_gnn_ilp.py --budget_ratio 0.90</code>
+</div>
+{% else %}
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3">
+    <div class="stat-card">
+      <div class="stat-label">Tenaga Kerja Eksisting</div>
+      <div class="stat-value">{{ summary.current_total_labor }}</div>
+      <div class="text-muted small">orang (belum dioptimasi)</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="stat-card">
+      <div class="stat-label">Tenaga Kerja Hasil Optimasi</div>
+      <div class="stat-value">{{ summary.optimized_total_labor }}</div>
+      <div class="text-muted small">orang ({{ summary.labor_change_pct }}%)</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="stat-card">
+      <div class="stat-label">Prediksi Hasil TBS Eksisting</div>
+      <div class="stat-value">{{ summary.baseline_predicted_total_tbs_ton }}</div>
+      <div class="text-muted small">ton</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="stat-card">
+      <div class="stat-label">Prediksi Hasil TBS Optimasi</div>
+      <div class="stat-value">{{ summary.optimized_predicted_total_tbs_ton }}</div>
+      <div class="text-muted small">ton ({{ summary.yield_change_pct }}%)</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="stat-card">
+      <div class="stat-label">Persentase Perubahan Tenaga Kerja Keseluruhan</div>
+      <div class="stat-value">{{ '%+.2f'|format(summary.labor_change_pct) }}%</div>
+      <div class="text-muted small">{{ summary.current_total_labor }} → {{ summary.optimized_total_labor }} orang</div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="stat-card">
+      <div class="stat-label">Persentase Perubahan Hasil TBS Keseluruhan</div>
+      <div class="stat-value">{{ '%+.2f'|format(summary.yield_change_pct) }}%</div>
+      <div class="text-muted small">{{ summary.baseline_predicted_total_tbs_ton }} → {{ summary.optimized_predicted_total_tbs_ton }} ton</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label">Blok Tenaga Kerja Ditambah</div>
+      <div class="stat-value">{{ n_optimized }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label">Blok Tenaga Kerja Dikurangi</div>
+      <div class="stat-value">{{ n_reduced }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label">Blok Tidak Berubah (belum dioptimasi)</div>
+      <div class="stat-value">{{ n_unchanged }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2">Total Tenaga Kerja: Eksisting vs Optimasi</h6>
+      <canvas id="laborTotalChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2">Prediksi Hasil TBS: Eksisting vs Optimasi</h6>
+      <canvas id="yieldTotalChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="card section-card mb-3">
+  <h6 class="fw-semibold mb-2">Alokasi Tenaga Kerja per Blok</h6>
+  <div class="table-responsive">
+    <table id="allocTable" class="table table-sm table-hover mb-0" style="width:100%">
+      <thead>
+        <tr>
+          <th>Blok</th>
+          <th>Tenaga Kerja Eksisting (belum dioptimasi)</th>
+          <th>Tenaga Kerja Optimal (hasil optimasi)</th>
+          <th>Selisih</th>
+          <th>Persentase (%)</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in allocation %}
+        <tr>
+          <td class="fw-semibold">{{ row.blok }}</td>
+          <td>{{ row.tenaga_kerja_eksisting }}</td>
+          <td>{{ row.tenaga_kerja_optimal }}</td>
+          <td>{{ '%+d'|format(row.selisih) }}</td>
+          <td>{{ '%+.2f'|format(row.persentase) }}%</td>
+          <td>
+            {% if row.selisih > 0 %}
+              <span class="badge-model" style="background-color:#E8F5E9;color:#2E7D32;">Ditambah</span>
+            {% elif row.selisih < 0 %}
+              <span class="badge-model" style="background-color:#FDECEA;color:#C0392B;">Dikurangi</span>
+            {% else %}
+              <span class="badge-model" style="background-color:#F3F4F6;color:#6B7280;">Belum Dioptimasi</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="alert alert-info mb-0">
+  💡 Status solver Branch &amp; Bound: <strong>{{ summary.status }}</strong>.
+  Anggaran tenaga kerja hasil optimasi: <strong>{{ summary.labor_budget_used }}</strong> orang.
+  Realokasi memindahkan tenaga kerja dari blok dengan respons marjinal rendah ke blok dengan
+  respons marjinal tinggi terhadap tambahan tenaga kerja, sehingga total tenaga kerja dapat
+  ditekan sementara prediksi total hasil TBS tetap terjaga/naik.
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+{% if has_data %}
+new Chart(document.getElementById('laborTotalChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Eksisting (belum dioptimasi)', 'Hasil Optimasi'],
+    datasets: [{
+      label: 'Total Tenaga Kerja (orang)',
+      data: [{{ summary.current_total_labor }}, {{ summary.optimized_total_labor }}],
+      backgroundColor: ['#90A4AE', '#2E7D32'],
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+
+new Chart(document.getElementById('yieldTotalChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Eksisting (belum dioptimasi)', 'Hasil Optimasi'],
+    datasets: [{
+      label: 'Prediksi Total TBS (ton)',
+      data: [{{ summary.baseline_predicted_total_tbs_ton }}, {{ summary.optimized_predicted_total_tbs_ton }}],
+      backgroundColor: ['#90A4AE', '#66BB6A'],
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+
+$(document).ready(function () {
+  $('#allocTable').DataTable({ pageLength: 15, order: [] });
+});
+{% endif %}
+</script>
+{% endblock %}

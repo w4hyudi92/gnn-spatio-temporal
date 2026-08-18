@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="page-title">Dashboard</div>
+<div class="page-subtitle">Ringkasan dataset & status model — Optimization of Spatio-Temporal Prediction-Based Labor Allocation Using GNN</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="stat-card">
+      <div class="stat-label">Total Observasi</div>
+      <div class="stat-value">{{ stats.total_rows }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="stat-card">
+      <div class="stat-label">Jumlah Blok</div>
+      <div class="stat-value">{{ stats.total_blocks }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="stat-card">
+      <div class="stat-label">Jumlah Divisi</div>
+      <div class="stat-value">{{ stats.total_divisi }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="stat-card">
+      <div class="stat-label">Model Terlatih</div>
+      <div class="stat-value">{{ stats.trained_models }}/5</div>
+    </div>
+  </div>
+</div>
+
+{% if best_model %}
+<div class="card section-card mt-4">
+  <h5 class="mb-2">🏆 Model Terbaik Saat Ini</h5>
+  <p class="mb-1">Berdasarkan R² tertinggi pada test set: <span class="badge-model">{{ best_model.Model }}</span></p>
+  <p class="text-muted small mb-0">RMSE={{ best_model.RMSE }} | MAE={{ best_model.MAE }} | R²={{ best_model.R2 }} | MAPE={{ best_model['MAPE(%)'] }}%</p>
+</div>
+{% endif %}
+
+{% endblock %}

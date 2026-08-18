@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Cross-Validation{% endblock %}
+{% block content %}
+
+<div class="page-title">5-Fold Cross-Validation (Kronologis)</div>
+<div class="page-subtitle">Evaluasi model pada 5 periode tahun berbeda sebagai test set — mengukur konsistensi performa lintas waktu (bukan cuma satu split).</div>
+
+{% if not has_data %}
+<div class="alert alert-warning">
+  Belum ada hasil cross-validation. Jalankan:<br>
+  <code>python src/cross_validation.py --models GraphSAGE GCN RandomForest XGBoost SVR</code>
+</div>
+{% else %}
+
+<div class="alert alert-info">
+  💡 <strong>Catatan:</strong> skema fold di sini adalah <em>walk-forward</em> —
+  tiap fold hanya dilatih dari data SEBELUM periode test-nya (bukan dari
+  seluruh fold lain). Jika ada satu fold yang RMSE/R²-nya jauh lebih buruk
+  dari fold lain, kemungkinan besar itu bukan bug, melainkan indikasi
+  <em>distribution shift</em> — periode test tersebut punya karakteristik
+  (mis. rentang umur pohon) yang jarang muncul di data training sebelumnya.
+  Cek `README.md` bagian 8 untuk detail temuan pada dataset ini.
+</div>
+
+<div class="card section-card mb-3">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label fw-semibold">Pilih Model</label>
+      <select id="cvModelSelect" class="form-select">
+        {% for m in models %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4" id="foldSelectWrap" style="display:none;">
+      <label class="form-label fw-semibold">Pilih Fold (untuk kurva loss & scatter)</label>
+      <select id="cvFoldSelect" class="form-select"></select>
+    </div>
+  </div>
+</div>
+
+<div class="card section-card mb-3">
+  <h6 class="fw-semibold mb-2" id="tableTitle">Hasil Per-Fold</h6>
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle mb-0" id="cvTable">
+      <thead>
+        <tr>
+          <th>Fold</th><th>RMSE (ton)</th><th>MAE (ton)</th><th>MAPE (%)</th><th>R²</th><th>Test Period</th>
+        </tr>
+      </thead>
+      <tbody id="cvTableBody"></tbody>
+      <tfoot id="cvTableFoot" class="fw-semibold"></tfoot>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2">RMSE per Fold</h6>
+      <canvas id="rmseFoldChart" height="200"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2">R² per Fold</h6>
+      <canvas id="r2FoldChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1" id="gnnDetailRow" style="display:none;">
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2" id="lossChartTitle">Training and Validation Loss Curve (500 Epochs)</h6>
+      <p class="text-muted small">Kurva loss (MSE) per epoch pada fold terpilih. Jarak yang melebar antara train dan val loss menandakan overfitting.</p>
+      <div style="height:420px;"><canvas id="cvLossChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card section-card">
+      <h6 class="fw-semibold mb-2" id="scatterChartTitle">Actual vs Prediction FFB Production (Scatter Plot)</h6>
+      <p class="text-muted small">Titik yang semakin dekat ke garis diagonal (y = x) menunjukkan prediksi FFB (TBS) yang semakin akurat, dihitung dari test set fold terpilih.</p>
+      <div style="height:420px;"><canvas id="cvScatterChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="card section-card mt-3">
+  <h6 class="fw-semibold mb-2">Ringkasan Semua Model (Mean ± Std)</h6>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr><th>Model</th><th>RMSE</th><th>MAE</th><th>MAPE (%)</th><th>R²</th></tr>
+      </thead>
+      <tbody>
+        {% for row in summary %}
+        <tr>
+          <td><span class="badge-model">{{ row.model }}</span></td>
+          <td>{{ row.RMSE_mean }} ± {{ row.RMSE_std }}</td>
+          <td>{{ row.MAE_mean }} ± {{ row.MAE_std }}</td>
+          <td>{{ row.MAPE_mean }} ± {{ row.MAPE_std }}</td>
+          <td>{{ row.R2_mean }} ± {{ row.R2_std }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const cvData = {{ cv_data | tojson }};
+const gnnDetails = {{ gnn_details | tojson }};
+
+let rmseChart = null, r2Chart = null, lossChart = null, scatterChart = null;
+
+function renderFold(modelName, fold) {
+  const detail = gnnDetails[modelName] && gnnDetails[modelName][fold];
+  if (!detail) return;
+
+  const nEpochs = detail.loss_history.length;
+  document.getElementById('lossChartTitle').textContent =
+    `Training and Validation Loss Curve (${nEpochs} Epochs) — ${modelName} Fold ${fold}`;
+  document.getElementById('scatterChartTitle').textContent =
+    `Actual vs Prediction FFB Production (Scatter Plot) — ${modelName} Fold ${fold}, ${detail.test_period}`;
+
+  const epochs = detail.loss_history.map(h => h.epoch);
+  const trainLoss = detail.loss_history.map(h => h.train_loss);
+  const valLoss = detail.loss_history.map(h => h.val_loss);
+
+  if (lossChart) lossChart.destroy();
+  lossChart = new Chart(document.getElementById('cvLossChart'), {
+    type: 'line',
+    data: {
+      labels: epochs,
+      datasets: [
+        { label: 'Train Loss', data: trainLoss, borderColor: '#C8860D', backgroundColor: 'transparent', tension: 0.2 },
+        { label: 'Val Loss', data: valLoss, borderColor: '#D32F2F', borderDash: [5, 4], backgroundColor: 'transparent', tension: 0.2 },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { x: { title: { display: true, text: 'Epoch' } }, y: { title: { display: true, text: 'MSE Loss' } } },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+
+  const actual = detail.predictions.actual;
+  const predicted = detail.predictions.predicted;
+  const points = actual.map((a, i) => ({ x: a, y: predicted[i] }));
+  const lo = Math.min(...actual, ...predicted), hi = Math.max(...actual, ...predicted);
+
+  if (scatterChart) scatterChart.destroy();
+  scatterChart = new Chart(document.getElementById('cvScatterChart'), {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'Aktual vs Prediksi', data: points, backgroundColor: 'rgba(46, 125, 50, 0.6)' },
+        { label: 'y = x', data: [{ x: lo, y: lo }, { x: hi, y: hi }],
+          type: 'line', borderColor: '#9e9e9e', borderDash: [4, 4], pointRadius: 0, fill: false },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: 'Actual FFB Production (ton)' } },
+        y: { title: { display: true, text: 'Predicted FFB Production (ton)' } },
+      },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+}
+
+function renderModel(modelName) {
+  const rows = cvData.filter(r => r.model === modelName);
+  document.getElementById('tableTitle').textContent = `Hasil Per-Fold — ${modelName}`;
+
+  const tbody = document.getElementById('cvTableBody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    tbody.innerHTML += `<tr>
+      <td>Fold ${r.fold}</td><td>${r.RMSE}</td><td>${r.MAE}</td>
+      <td>${r['MAPE(%)']}</td><td>${r.R2}</td><td>${r.test_period}</td>
+    </tr>`;
+  });
+
+  const mean = (arr) => (arr.reduce((a,b)=>a+b,0)/arr.length);
+  const std = (arr) => { const m = mean(arr); return Math.sqrt(mean(arr.map(x => (x-m)**2))); };
+  const rmseArr = rows.map(r => r.RMSE), maeArr = rows.map(r => r.MAE);
+  const mapeArr = rows.map(r => r['MAPE(%)']), r2Arr = rows.map(r => r.R2);
+
+  document.getElementById('cvTableFoot').innerHTML = `
+    <tr><td>Mean</td><td>${mean(rmseArr).toFixed(3)}</td><td>${mean(maeArr).toFixed(3)}</td>
+        <td>${mean(mapeArr).toFixed(2)}</td><td>${mean(r2Arr).toFixed(3)}</td><td>—</td></tr>
+    <tr><td>Std</td><td>±${std(rmseArr).toFixed(3)}</td><td>±${std(maeArr).toFixed(3)}</td>
+        <td>±${std(mapeArr).toFixed(2)}</td><td>±${std(r2Arr).toFixed(3)}</td><td>—</td></tr>`;
+
+  const labels = rows.map(r => `Fold ${r.fold}\n(${r.test_period})`);
+
+  if (rmseChart) rmseChart.destroy();
+  rmseChart = new Chart(document.getElementById('rmseFoldChart'), {
+    type: 'bar',
+    data: { labels: labels, datasets: [{ label: 'RMSE', data: rmseArr, backgroundColor: '#2E7D32' }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  if (r2Chart) r2Chart.destroy();
+  r2Chart = new Chart(document.getElementById('r2FoldChart'), {
+    type: 'line',
+    data: { labels: labels, datasets: [{ label: 'R²', data: r2Arr, borderColor: '#42A5F5', tension: 0.2 }] },
+    options: { plugins: { legend: { display: false } } }
+  });
+
+  const foldSelectWrap = document.getElementById('foldSelectWrap');
+  const gnnDetailRow = document.getElementById('gnnDetailRow');
+  const foldSelect = document.getElementById('cvFoldSelect');
+  const detail = gnnDetails[modelName];
+
+  if (detail && Object.keys(detail).length) {
+    foldSelectWrap.style.display = '';
+    gnnDetailRow.style.display = '';
+    foldSelect.innerHTML = Object.keys(detail)
+      .sort((a, b) => a - b)
+      .map(f => `<option value="${f}">Fold ${f} (${detail[f].test_period})</option>`)
+      .join('');
+    renderFold(modelName, foldSelect.value);
+  } else {
+    foldSelectWrap.style.display = 'none';
+    gnnDetailRow.style.display = 'none';
+  }
+}
+
+const selector = document.getElementById('cvModelSelect');
+const foldSelector = document.getElementById('cvFoldSelect');
+if (selector) {
+  selector.addEventListener('change', () => renderModel(selector.value));
+  if (cvData.length) renderModel(selector.value);
+}
+if (foldSelector) {
+  foldSelector.addEventListener('change', () => renderFold(selector.value, foldSelector.value));
+}
+</script>
+{% endblock %}

@@ -1,0 +1,134 @@
+:root {
+  --accent: #2E7D32;
+  --accent-light: #66BB6A;
+  --accent-soft: #E8F5E9;
+  --text-main: #1F2933;
+  --text-muted: #6B7280;
+  --border: #E5E7EB;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background-color: #FFFFFF;
+  color: var(--text-main);
+  font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.navbar {
+  background-color: #FFFFFF !important;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+
+.navbar-brand {
+  font-weight: 700;
+  color: var(--accent) !important;
+}
+
+.nav-link {
+  color: var(--text-main) !important;
+  font-weight: 500;
+  border-radius: 8px;
+  margin: 0 2px;
+  padding: 8px 14px !important;
+}
+
+.nav-link.active {
+  background-color: var(--accent-soft);
+  color: var(--accent) !important;
+}
+
+.nav-link:hover {
+  background-color: #F3F4F6;
+}
+
+.page-wrap {
+  padding: 28px 32px 60px;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.page-title {
+  font-weight: 700;
+  font-size: 1.6rem;
+  margin-bottom: 4px;
+}
+
+.page-subtitle {
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+
+.stat-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  background: #FFFFFF;
+}
+
+.stat-value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.stat-label {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.btn-accent {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.btn-accent:hover {
+  background-color: #256428;
+  border-color: #256428;
+  color: #fff;
+}
+
+.badge-model {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+
+#trainLog {
+  background: #F9FAFB;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  height: 260px;
+  overflow-y: auto;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.82rem;
+  color: #374151;
+}
+
+#trainLog .log-line { margin-bottom: 3px; }
+#trainLog .log-epoch { color: var(--accent); }
+#trainLog .log-error { color: #C0392B; }
+
+table.dataTable thead th {
+  background-color: #F9FAFB;
+  color: var(--text-main);
+  border-bottom: 2px solid var(--border) !important;
+}
+
+.table-responsive { border-radius: 12px; overflow: hidden; }
+
+.section-card { padding: 22px; margin-bottom: 22px; }
